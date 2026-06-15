@@ -1,0 +1,230 @@
+{% extends "base.html" %}
+{% block title %}Reporte de Calidad — {{ report.view_id }}{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Reporte de Calidad</h1>
+    <p class="page-sub">
+      {{ report.view_id }} · {{ report.mode | upper }} MODE ·
+      {{ report.total_rows | format_num }} filas · {{ report.total_columns }} columnas
+    </p>
+  </div>
+  <div class="header-actions">
+    <a href="{{ url_for('index') }}" class="btn btn-ghost">← Dashboard</a>
+    <a href="{{ url_for('recommendations', run_id=run_id) }}" class="btn btn-secondary">
+      📊 Ver recomendaciones SQL
+    </a>
+  </div>
+</div>
+
+{% if not schema_registered %}
+<!-- Banner Discovery Mode: invitar a guardar schema -->
+<div class="schema-save-banner">
+  <div>
+    <strong>Discovery Mode</strong> — Esta vista no tiene schema registrado.
+    Guarda el schema inferido para activar el Validated Mode en futuros análisis.
+  </div>
+  <a href="{{ url_for('schema_confirm', run_id=run_id) }}" class="btn btn-primary btn-sm">
+    💾 Guardar schema
+  </a>
+</div>
+{% endif %}
+
+{% if drift %}
+<!-- Banner Validated Mode: Schema drift -->
+<div class="drift-banner">
+  <span style="font-size:1.4rem">&#9888;</span>
+  <div>
+    <strong>Schema Drift detectado</strong> — Este JSON tiene diferencias respecto al schema registrado.
+    <div class="drift-pills">
+      {% for c in drift.new_columns %}
+      <span class="drift-pill drift-new">+ {{ c }}</span>
+      {% endfor %}
+      {% for c in drift.missing_columns %}
+      <span class="drift-pill drift-missing">− {{ c }}</span>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- Score Hero -->
+<div class="score-hero">
+  <div class="score-hero-ring" data-score="{{ report.quality_score }}">
+    <svg viewBox="0 0 120 120" class="ring-svg">
+      <circle cx="60" cy="60" r="52" class="ring-bg" />
+      <circle cx="60" cy="60" r="52" class="ring-fill score-ring-{{ _score_class(report.quality_score) }}"
+              stroke-dasharray="326.7"
+              stroke-dashoffset="{{ 326.7 - (326.7 * report.quality_score / 100) }}" />
+    </svg>
+    <div class="ring-label">
+      <div class="ring-number">{{ report.quality_score | int }}</div>
+      <div class="ring-sub">/ 100</div>
+    </div>
+  </div>
+  <div class="score-hero-stats">
+    <div class="stat-pill pill-red">  🔴 {{ report.issues_by_severity.high   | length }} alto</div>
+    <div class="stat-pill pill-yellow">🟡 {{ report.issues_by_severity.medium | length }} medio</div>
+    <div class="stat-pill pill-blue">  🔵 {{ report.issues_by_severity.low    | length }} bajo</div>
+    <div class="stat-pill pill-gray">  📊 {{ report.issues | length }} total</div>
+  </div>
+  <div class="score-hero-meta">
+    <div>Área: <strong>{{ report.area }}</strong></div>
+    <div>Origen: <code>{{ report.source }}</code></div>
+    <div>Analizado: {{ report.run_at[:19] | replace("T"," ") }} UTC</div>
+  </div>
+</div>
+
+<!-- Bulk actions -->
+<div class="bulk-actions">
+  <button class="btn btn-success" onclick="approveAll()">✔ Aprobar todo</button>
+  <button class="btn btn-danger-outline" onclick="rejectAll()">✕ Rechazar todo</button>
+  <span class="bulk-counter" id="approvedCount">0 aprobados</span>
+</div>
+
+<!-- Issues list -->
+{% if report.issues %}
+<div class="issues-list" id="issuesList">
+  {% for issue in report.issues %}
+  <div class="issue-card severity-{{ issue.severity }}" id="card-{{ issue.issue_id }}" data-status="{{ issue.status }}">
+    <div class="issue-header">
+      <div class="issue-meta">
+        <span class="severity-badge sev-{{ issue.severity }}">{{ issue.severity | upper }}</span>
+        <span class="issue-type-badge">{{ issue.issue_type | replace("_"," ") | title }}</span>
+        {% if issue.column %}
+        <code class="issue-column">{{ issue.column }}</code>
+        {% endif %}
+      </div>
+      <div class="issue-stats">
+        <span class="affected-count">{{ issue.affected_count | format_num }}</span>
+        <span class="affected-pct">({{ issue.pct_affected }}%)</span>
+      </div>
+    </div>
+
+    <p class="issue-desc">{{ issue.description }}</p>
+
+    {% if issue.example is not none %}
+    <div class="issue-example">
+      <span class="example-label">Ejemplo:</span>
+      <code>{{ issue.example }}</code>
+    </div>
+    {% endif %}
+
+    <div class="issue-footer">
+      <div class="suggested-action">
+        💡 <strong>Sugerencia:</strong> {{ issue.suggested_action }}
+      </div>
+      <div class="issue-actions" id="actions-{{ issue.issue_id }}">
+        {% if issue.status == 'approved' %}
+          <span class="status-badge status-approved">✔ Aprobado</span>
+          <button class="btn btn-ghost btn-xs" onclick="setAction('{{ issue.issue_id }}', 'reject')">Deshacer</button>
+        {% elif issue.status == 'rejected' %}
+          <span class="status-badge status-rejected">✕ Rechazado</span>
+          <button class="btn btn-ghost btn-xs" onclick="setAction('{{ issue.issue_id }}', 'approve')">Deshacer</button>
+        {% else %}
+          <button class="btn btn-success btn-sm" onclick="setAction('{{ issue.issue_id }}', 'approve')">✔ Aprobar</button>
+          <button class="btn btn-danger-outline btn-sm" onclick="setAction('{{ issue.issue_id }}', 'reject')">✕ Rechazar</button>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- Apply button -->
+<div class="apply-section">
+  <div class="apply-info" id="applyInfo">
+    Aprueba las sugerencias que deseas aplicar y luego haz clic en <strong>Aplicar limpiezas</strong>.
+  </div>
+  <form method="post" action="{{ url_for('apply_cleaning', run_id=run_id) }}" id="applyForm">
+    <button type="submit" class="btn btn-primary btn-lg">
+      ⚡ Aplicar limpiezas y exportar
+    </button>
+  </form>
+</div>
+
+{% else %}
+<div class="empty-state">
+  <div class="empty-icon">✅</div>
+  <h2>¡Sin issues detectados!</h2>
+  <p>El dataset no presenta problemas de calidad conocidos.</p>
+  <form method="post" action="{{ url_for('apply_cleaning', run_id=run_id) }}">
+    <button type="submit" class="btn btn-primary">Exportar dataset (sin cambios)</button>
+  </form>
+</div>
+{% endif %}
+
+<!-- Column Schema Preview -->
+<details class="schema-details">
+  <summary class="schema-summary">📐 Schema de columnas inferido ({{ report.column_schemas | length }} columnas)</summary>
+  <div class="schema-table-wrap">
+    <table class="schema-table">
+      <thead>
+        <tr>
+          <th>Columna</th><th>Tipo inferido</th><th>Nulos %</th>
+          <th>Únicos</th><th>Mín</th><th>Máx</th><th>Muestra</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for cs in report.column_schemas %}
+        <tr class="{% if cs.null_pct > 0.7 %}row-warn{% endif %}">
+          <td><code>{{ cs.name }}</code></td>
+          <td><span class="type-badge type-{{ cs.inferred_type }}">{{ cs.inferred_type }}</span></td>
+          <td class="{% if cs.null_pct > 0.3 %}text-warn{% endif %}">{{ "%.1f" | format(cs.null_pct * 100) }}%</td>
+          <td>{{ cs.unique_count }}</td>
+          <td>{{ cs.min_value or "—" }}</td>
+          <td>{{ cs.max_value or "—" }}</td>
+          <td class="sample-cell">{{ cs.sample_values[:3] | join(", ") }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</details>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+const RUN_ID = "{{ run_id }}";
+
+async function setAction(issueId, action) {
+  const resp = await fetch(`/report/${RUN_ID}/action`, {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({issue_id: issueId, action})
+  });
+  const data = await resp.json();
+  if (data.ok) {
+    const card = document.getElementById("card-" + issueId);
+    card.dataset.status = data.status;
+    card.className = card.className.replace(/severity-\w+/, "");
+    const actDiv = document.getElementById("actions-" + issueId);
+    if (data.status === "approved") {
+      actDiv.innerHTML = `<span class="status-badge status-approved">✔ Aprobado</span>
+        <button class="btn btn-ghost btn-xs" onclick="setAction('${issueId}','reject')">Deshacer</button>`;
+    } else {
+      actDiv.innerHTML = `<span class="status-badge status-rejected">✕ Rechazado</span>
+        <button class="btn btn-ghost btn-xs" onclick="setAction('${issueId}','approve')">Deshacer</button>`;
+    }
+    updateCounter();
+  }
+}
+
+async function approveAll() {
+  await fetch(`/report/${RUN_ID}/approve_all`, {method:"POST"});
+  location.reload();
+}
+async function rejectAll() {
+  await fetch(`/report/${RUN_ID}/reject_all`, {method:"POST"});
+  location.reload();
+}
+
+function updateCounter() {
+  const n = document.querySelectorAll('[data-status="approved"]').length;
+  document.getElementById("approvedCount").textContent = n + " aprobados";
+}
+updateCounter();
+</script>
+{% endblock %}

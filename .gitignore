@@ -1,0 +1,24 @@
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Entornos virtuales
+venv/
+env/
+.venv/
+
+# Variables de entorno
+.env
+
+# Base de datos local
+registry/schemas.db
+
+# Archivos descargados/temporales
+exports/*
+!exports/.gitkeep
+
+# JSONs madre y catálogos locales
+registry/schemas/*
+!registry/schemas/.gitkeep
+registry/catalogs/*
+!registry/catalogs/.gitkeep

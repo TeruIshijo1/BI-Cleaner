@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Catálogos Maestros — BI Cleaner{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Catálogos Maestros</h1>
+    <p class="page-sub">Referencias para validación de registros huérfanos (médicos, especialidades, servicios)</p>
+  </div>
+  <a href="{{ url_for('index') }}" class="btn btn-ghost">← Dashboard</a>
+</div>
+
+<!-- Upload -->
+<div class="form-card">
+  <h2 class="card-title">Cargar nuevo catálogo</h2>
+  <p class="card-desc">
+    Genera el catálogo desde SQL Server con <code>FOR JSON PATH</code> y súbelo aquí.
+    Ejemplo de query:
+    <code>SELECT id_medico, nombre, especialidad FROM Medicos WHERE activo=1 FOR JSON PATH</code>
+  </p>
+  <form method="post" action="{{ url_for('catalog_upload') }}" enctype="multipart/form-data">
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="catalog_id">ID del catálogo <span class="required">*</span></label>
+        <input type="text" id="catalog_id" name="catalog_id"
+               class="form-input" placeholder="ej. medicos"
+               required />
+        <span class="form-hint">Nombre corto en minúsculas: medicos, especialidades, servicios…</span>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="catalog_json">Archivo JSON <span class="required">*</span></label>
+        <input type="file" id="catalog_json" name="catalog_json"
+               class="form-input" accept=".json" required />
+      </div>
+    </div>
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">📤 Cargar catálogo</button>
+    </div>
+  </form>
+</div>
+
+<!-- Catálogos registrados -->
+{% if catalogs %}
+<h2 class="section-title">Catálogos disponibles ({{ catalogs | length }})</h2>
+<div class="catalog-grid">
+  {% for cat in catalogs %}
+  <div class="catalog-card">
+    <div class="catalog-icon">🗂</div>
+    <div class="catalog-info">
+      <div class="catalog-name">{{ cat.catalog_id }}</div>
+      {% if cat.error %}
+      <div class="catalog-error">Error: {{ cat.error }}</div>
+      {% else %}
+      <div class="catalog-meta">{{ cat.rows }} registros · {{ cat.size_kb }} KB</div>
+      <div class="catalog-cols">
+        {% for c in cat.columns[:5] %}
+        <code class="col-chip">{{ c }}</code>
+        {% endfor %}
+        {% if cat.columns | length > 5 %}
+        <span class="col-more">+{{ cat.columns | length - 5 }} más</span>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+    <form method="post" action="{{ url_for('catalog_delete', catalog_id=cat.catalog_id) }}"
+          onsubmit="return confirm('¿Eliminar el catálogo {{ cat.catalog_id }}?')">
+      <button type="submit" class="icon-btn danger" title="Eliminar">✕</button>
+    </form>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty-state">
+  <div class="empty-icon">🗂</div>
+  <h2>Sin catálogos registrados</h2>
+  <p>Carga el primer catálogo para habilitar la validación de registros huérfanos.</p>
+</div>
+{% endif %}
+
+{% endblock %}

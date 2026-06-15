@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}BI Cleaner — Hospital Escandón{% endblock %}</title>
+  <meta name="description" content="Herramienta de limpieza de datos y recomendaciones BI para el Hospital Fundación María Ana Mier de Escandón." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+
+  <!-- NAV -->
+  <nav class="navbar">
+    <a href="{{ url_for('index') }}" class="navbar-brand">
+      <span class="brand-icon">⚕</span>
+      <div>
+        <div class="brand-name">BI Cleaner</div>
+        <div class="brand-sub">Hospital Escandón</div>
+      </div>
+    </a>
+    <div class="navbar-links">
+      <a href="{{ url_for('index') }}"        class="nav-link {% if request.endpoint == 'index' %}active{% endif %}">Dashboard</a>
+      <a href="{{ url_for('analyze_form') }}" class="nav-link {% if request.endpoint in ('analyze_form','analyze') %}active{% endif %}">Analizar</a>
+      <a href="{{ url_for('catalogs') }}"     class="nav-link {% if request.endpoint == 'catalogs' %}active{% endif %}">Catálogos</a>
+      <a href="{{ url_for('view_new') }}"     class="btn btn-primary btn-sm">+ Nueva Vista</a>
+    </div>
+  </nav>
+
+  <!-- FLASH MESSAGES -->
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div class="flash-container">
+        {% for cat, msg in messages %}
+          <div class="flash flash-{{ cat }}">
+            <span>{{ msg }}</span>
+            <button class="flash-close" onclick="this.parentElement.remove()">×</button>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+
+  <!-- CONTENT -->
+  <main class="main-content">
+    {% block content %}{% endblock %}
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="footer">
+    <span>Hospital Fundación María Ana Mier de Escandón I.A.P. &mdash; BI Cleaner v1.0</span>
+  </footer>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

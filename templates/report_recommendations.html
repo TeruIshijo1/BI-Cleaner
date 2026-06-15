@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% block title %}Recomendaciones SQL — {{ report.view_id }}{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Recomendaciones de Vistas SQL</h1>
+    <p class="page-sub">
+      {{ report.view_id }} ·
+      Área: <strong>{{ area_label }}</strong> ·
+      Cobertura actual: <strong class="score-{{ coverage_class }}">{{ summary.coverage_pct }}%</strong>
+    </p>
+  </div>
+  <div class="header-actions">
+    <a href="{{ url_for('report_quality', run_id=run_id) }}" class="btn btn-ghost">← Reporte de calidad</a>
+  </div>
+</div>
+
+<!-- Coverage hero -->
+<div class="rec-hero">
+  <div class="rec-stat">
+    <div class="rec-stat-num">{{ summary.gaps }}</div>
+    <div class="rec-stat-lbl">Campos faltantes (gaps)</div>
+  </div>
+  <div class="rec-divider"></div>
+  <div class="rec-stat">
+    <div class="rec-stat-num text-warn">{{ summary.gaps_alta }}</div>
+    <div class="rec-stat-lbl">🔴 Alta prioridad</div>
+  </div>
+  <div class="rec-stat">
+    <div class="rec-stat-num" style="color:var(--yellow)">{{ summary.gaps_media }}</div>
+    <div class="rec-stat-lbl">🟡 Media prioridad</div>
+  </div>
+  <div class="rec-stat">
+    <div class="rec-stat-num" style="color:var(--blue)">{{ summary.gaps_baja }}</div>
+    <div class="rec-stat-lbl">🔵 Baja prioridad</div>
+  </div>
+  <div class="rec-divider"></div>
+  <div class="rec-stat">
+    <div class="rec-stat-num" style="color:var(--green)">{{ summary.present }}</div>
+    <div class="rec-stat-lbl">✅ Ya presentes</div>
+  </div>
+  <!-- Coverage bar -->
+  <div class="coverage-bar-wrap">
+    <div class="coverage-bar-label">Cobertura</div>
+    <div class="score-bar-bg" style="width:200px">
+      <div class="score-bar score-bar-{{ coverage_class }}"
+           data-score="{{ summary.coverage_pct }}"
+           style="width:{{ summary.coverage_pct }}%"></div>
+    </div>
+    <div class="coverage-pct score-{{ coverage_class }}">{{ summary.coverage_pct }}%</div>
+  </div>
+</div>
+
+<!-- Toggle filter -->
+<div class="rec-filter">
+  <button class="toggle-btn active" id="btnGaps"   onclick="filterRecs('gaps')">🔴 Solo gaps ({{ summary.gaps }})</button>
+  <button class="toggle-btn"        id="btnAll"    onclick="filterRecs('all')">📋 Todos ({{ summary.total }})</button>
+  <button class="toggle-btn"        id="btnPresent" onclick="filterRecs('present')">✅ Ya presentes ({{ summary.present }})</button>
+
+  <!-- Download buttons -->
+  <div style="margin-left:auto; display:flex; gap:0.5rem;">
+    <a href="{{ url_for('download_recommendations', run_id=run_id, fmt='json') }}" class="btn btn-secondary btn-sm">⬇ JSON</a>
+    <a href="{{ url_for('download_recommendations', run_id=run_id, fmt='md') }}"   class="btn btn-secondary btn-sm">⬇ Markdown</a>
+  </div>
+</div>
+
+<!-- Recommendations by priority -->
+{% for priority, icon, cls in [("Alta","🔴","red"), ("Media","🟡","yellow"), ("Baja","🔵","blue")] %}
+{% set group = recommendations | selectattr("priority","equalto",priority) | list %}
+{% if group %}
+<div class="rec-group" id="grp-{{ priority }}">
+  <h2 class="rec-group-title">
+    {{ icon }} Prioridad {{ priority }}
+    <span class="rec-group-count">{{ group | selectattr("present","equalto",false) | list | length }} gaps · {{ group | selectattr("present","equalto",true) | list | length }} presentes</span>
+  </h2>
+  <div class="rec-cards">
+    {% for r in group %}
+    <div class="rec-card {{ 'rec-present' if r.present else 'rec-gap' }}"
+         data-present="{{ 'true' if r.present else 'false' }}"
+         data-priority="{{ r.priority }}">
+      <div class="rec-card-header">
+        <code class="rec-field">{{ r.field }}</code>
+        {% if r.present %}
+        <span class="rec-badge rec-badge-present">✅ Presente</span>
+        {% else %}
+        <span class="rec-badge rec-badge-gap rec-badge-{{ cls }}">Gap</span>
+        {% endif %}
+      </div>
+      <div class="rec-table-origin">
+        <span class="rec-meta-label">Tabla/vista probable:</span>
+        <code>{{ r.probable_table }}</code>
+      </div>
+      <div class="rec-question">
+        <span class="rec-meta-label">❓ Pregunta de negocio:</span>
+        {{ r.business_question }}
+      </div>
+      <div class="rec-kpi">
+        <span class="rec-meta-label">📊 KPI que habilita:</span>
+        <strong>{{ r.kpi }}</strong>
+      </div>
+      {% if r.notes %}
+      <div class="rec-notes">{{ r.notes }}</div>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+{% endfor %}
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+function filterRecs(mode) {
+  document.querySelectorAll(".rec-card").forEach(card => {
+    const isPresent = card.dataset.present === "true";
+    if (mode === "gaps")    card.style.display = isPresent ? "none" : "";
+    if (mode === "present") card.style.display = isPresent ? "" : "none";
+    if (mode === "all")     card.style.display = "";
+  });
+  // Ocultar grupos vacíos
+  document.querySelectorAll(".rec-group").forEach(grp => {
+    const visible = [...grp.querySelectorAll(".rec-card")].some(c => c.style.display !== "none");
+    grp.style.display = visible ? "" : "none";
+  });
+  document.querySelectorAll(".toggle-btn").forEach(b => b.classList.remove("active"));
+  const map = {gaps: "btnGaps", all: "btnAll", present: "btnPresent"};
+  document.getElementById(map[mode]).classList.add("active");
+}
+
+// Animar barra de cobertura
+document.querySelectorAll(".score-bar[data-score]").forEach(bar => {
+  const w = bar.style.width;
+  bar.style.width = "0";
+  setTimeout(() => { bar.style.width = w; }, 150);
+});
+</script>
+{% endblock %}

@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}Confirmar Schema — {{ view_id }}{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Confirmar Schema</h1>
+    <p class="page-sub">
+      Vista <strong>{{ view_id }}</strong> · Discovery Mode ·
+      {{ column_schemas|length }} columnas inferidas
+    </p>
+  </div>
+  <a href="{{ url_for('report_quality', run_id=run_id) }}" class="btn btn-ghost">← Volver al reporte</a>
+</div>
+
+<!-- Info banner -->
+<div class="info-banner">
+  <span class="banner-icon">💡</span>
+  <div>
+    <strong>Esta vista no tiene schema registrado.</strong>
+    Revisa los tipos inferidos, ajusta si es necesario, marca las claves de negocio
+    y guarda el schema. La próxima vez que analices esta vista se ejecutará en
+    <strong>Validated Mode</strong> (comparación contra este schema).
+  </div>
+</div>
+
+<form method="post" action="{{ url_for('schema_save', run_id=run_id) }}">
+  <input type="hidden" name="view_id"      value="{{ view_id }}" />
+  <input type="hidden" name="display_name" value="{{ view_id | replace('_',' ') | title }}" />
+  <input type="hidden" name="area"         value="{{ area }}" />
+
+  <div class="form-card" style="padding:0; overflow:hidden;">
+    <div class="schema-table-wrap">
+      <table class="schema-table schema-edit-table">
+        <thead>
+          <tr>
+            <th>Columna</th>
+            <th>Tipo inferido</th>
+            <th style="text-align:center">¿Clave de negocio?</th>
+            <th>Nulos %</th>
+            <th>Únicos</th>
+            <th>Muestra de valores</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for cs in column_schemas %}
+          <tr>
+            <td>
+              <code class="col-name">{{ cs.name }}</code>
+              <input type="hidden" name="col_name_{{ loop.index }}" value="{{ cs.name }}" />
+            </td>
+            <td>
+              <select name="col_type_{{ loop.index }}" class="type-select type-{{ cs.inferred_type }}">
+                {% for t in ['date','amount','id','category','numeric','text','boolean','unknown'] %}
+                <option value="{{ t }}" {{ 'selected' if cs.inferred_type == t }}>{{ t }}</option>
+                {% endfor %}
+              </select>
+            </td>
+            <td style="text-align:center">
+              <input type="checkbox"
+                     name="col_biz_key_{{ loop.index }}"
+                     class="biz-key-check"
+                     value="1"
+                     {{ 'checked' if cs.is_business_key }} />
+            </td>
+            <td class="{{ 'text-warn' if cs.null_pct > 0.3 }}">
+              {{ "%.1f" | format(cs.null_pct * 100) }}%
+            </td>
+            <td>{{ cs.unique_count }}</td>
+            <td class="sample-cell">{{ cs.sample_values[:3] | join(', ') }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <input type="hidden" name="col_count" value="{{ column_schemas|length }}" />
+
+  <!-- Endpoint URL (opcional) -->
+  <div class="form-card" style="margin-top:1rem;">
+    <div class="form-group">
+      <label class="form-label" for="endpoint_url_sc">URL del Endpoint (Camino 2) — opcional</label>
+      <input type="url" id="endpoint_url_sc" name="endpoint_url"
+             class="form-input"
+             placeholder="http://servidor:8000/{{ view_id }}" />
+    </div>
+    <div class="form-group" style="margin-top:1rem;">
+      <label class="form-label" for="display_name_sc">Nombre para mostrar</label>
+      <input type="text" id="display_name_sc" name="display_name"
+             class="form-input"
+             value="{{ view_id | replace('_',' ') | title }}" />
+    </div>
+  </div>
+
+  <div class="form-actions" style="margin-top:1.5rem;">
+    <a href="{{ url_for('report_quality', run_id=run_id) }}" class="btn btn-ghost">
+      Omitir (no guardar schema)
+    </a>
+    <button type="submit" class="btn btn-primary btn-lg">
+      💾 Guardar como schema maestro
+    </button>
+  </div>
+</form>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Colorear selects según el tipo elegido
+document.querySelectorAll(".type-select").forEach(sel => {
+  sel.addEventListener("change", function() {
+    this.className = "type-select type-" + this.value;
+  });
+});
+</script>
+{% endblock %}

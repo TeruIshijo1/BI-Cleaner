@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}{{ "Editar" if view else "Nueva" }} Vista — BI Cleaner{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <h1 class="page-title">{{ "Editar Vista" if view else "Registrar Nueva Vista" }}</h1>
+    <p class="page-sub">Define el schema y las reglas de calidad para una vista de VRTCL</p>
+  </div>
+  <a href="{{ url_for('index') }}" class="btn btn-ghost">← Volver</a>
+</div>
+
+<div class="form-card">
+  <form method="post" action="{{ url_for('view_save') }}" enctype="multipart/form-data">
+
+    <div class="form-grid">
+      <!-- ID de vista -->
+      <div class="form-group">
+        <label class="form-label" for="view_id">ID de Vista <span class="required">*</span></label>
+        <input type="text" id="view_id" name="view_id"
+               class="form-input {{ 'readonly' if view }}"
+               placeholder="ej. consultas_externas"
+               value="{{ view.view_id if view else '' }}"
+               {{ 'readonly' if view }}
+               required />
+        <span class="form-hint">Solo letras, números y guion bajo. No se puede cambiar después.</span>
+      </div>
+
+      <!-- Nombre legible -->
+      <div class="form-group">
+        <label class="form-label" for="display_name">Nombre para mostrar <span class="required">*</span></label>
+        <input type="text" id="display_name" name="display_name"
+               class="form-input"
+               placeholder="ej. Consultas Externas"
+               value="{{ view.display_name if view else '' }}"
+               required />
+      </div>
+
+      <!-- Área temática -->
+      <div class="form-group">
+        <label class="form-label" for="area">Área temática</label>
+        <select id="area" name="area" class="form-select">
+          {% for val, label in areas %}
+          <option value="{{ val }}" {{ 'selected' if view and view.area == val }}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <!-- Endpoint URL -->
+      <div class="form-group">
+        <label class="form-label" for="endpoint_url">URL del Endpoint (Camino 2)</label>
+        <input type="url" id="endpoint_url" name="endpoint_url"
+               class="form-input"
+               placeholder="http://servidor:8000/consultas"
+               value="{{ view.endpoint_url if view and view.endpoint_url else '' }}" />
+        <span class="form-hint">Opcional. Si se deja vacío, la vista solo acepta archivos locales.</span>
+      </div>
+
+      <!-- Claves de negocio -->
+      <div class="form-group form-group-full">
+        <label class="form-label" for="business_keys">Claves de negocio para deduplicación</label>
+        <input type="text" id="business_keys" name="business_keys"
+               class="form-input"
+               placeholder="id_paciente, fecha_consulta, id_servicio"
+               value="{{ view.business_keys | join(', ') if view and view.business_keys else '' }}" />
+        <span class="form-hint">Columnas separadas por coma que identifican unívocamente un registro.</span>
+      </div>
+
+      <!-- JSON Madre -->
+      <div class="form-group form-group-full">
+        <label class="form-label" for="mother_json">JSON Madre (referencia de schema)</label>
+        <div class="file-drop-zone" id="dropZone">
+          <div class="file-drop-icon">📄</div>
+          <div class="file-drop-text">Arrastra el JSON aquí o <span class="file-link">selecciona un archivo</span></div>
+          <div class="file-drop-hint">Usa un JSON representativo con todas las columnas posibles</div>
+          <input type="file" id="mother_json" name="mother_json" accept=".json" class="file-input" />
+        </div>
+        {% if view and view.mother_json_path %}
+        <div class="current-file">
+          <span class="meta-icon">✔</span> JSON madre registrado: <code>{{ view.mother_json_path.split('\\')[-1] }}</code>
+          <span class="form-hint">(Subir un nuevo archivo reemplazará el actual)</span>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <a href="{{ url_for('index') }}" class="btn btn-ghost">Cancelar</a>
+      <button type="submit" class="btn btn-primary">
+        {{ "💾 Guardar cambios" if view else "✚ Registrar Vista" }}
+      </button>
+    </div>
+  </form>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Drag & drop visual
+const zone  = document.getElementById("dropZone");
+const input = document.getElementById("mother_json");
+
+zone.addEventListener("click", () => input.click());
+zone.addEventListener("dragover", e => { e.preventDefault(); zone.classList.add("drag-over"); });
+zone.addEventListener("dragleave", ()  => zone.classList.remove("drag-over"));
+zone.addEventListener("drop", e => {
+  e.preventDefault();
+  zone.classList.remove("drag-over");
+  if (e.dataTransfer.files[0]) {
+    input.files = e.dataTransfer.files;
+    zone.querySelector(".file-drop-text").textContent = "📄 " + e.dataTransfer.files[0].name;
+  }
+});
+input.addEventListener("change", () => {
+  if (input.files[0]) {
+    zone.querySelector(".file-drop-text").textContent = "📄 " + input.files[0].name;
+  }
+});
+</script>
+{% endblock %}

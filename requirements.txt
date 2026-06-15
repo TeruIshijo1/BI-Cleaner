@@ -1,0 +1,9 @@
+flask>=3.0
+pandas>=2.2
+numpy>=1.26
+requests>=2.31
+thefuzz>=0.22
+python-Levenshtein>=0.25
+openpyxl>=3.1
+Jinja2>=3.1
+Werkzeug>=3.0

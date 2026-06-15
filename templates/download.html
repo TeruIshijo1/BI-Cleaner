@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Descarga — BI Cleaner{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Exportaciones listas</h1>
+    <p class="page-sub">Dataset limpio y reporte de calidad listos para Power BI</p>
+  </div>
+  <a href="{{ url_for('index') }}" class="btn btn-ghost">← Dashboard</a>
+</div>
+
+<!-- Summary stats -->
+<div class="download-summary">
+  <div class="dl-stat">
+    <div class="dl-stat-number">{{ exports.clean_rows | format_num }}</div>
+    <div class="dl-stat-label">Filas en el dataset limpio</div>
+  </div>
+  <div class="dl-stat">
+    <div class="dl-stat-number text-warn">{{ exports.removed_rows }}</div>
+    <div class="dl-stat-label">Filas eliminadas</div>
+  </div>
+  <div class="dl-stat">
+    <div class="dl-stat-number">{{ report.approved_issues | length }}</div>
+    <div class="dl-stat-label">Limpiezas aplicadas</div>
+  </div>
+  <div class="dl-stat">
+    <div class="dl-stat-number score-{{ _score_class(report.quality_score) }}">{{ report.quality_score | int }}</div>
+    <div class="dl-stat-label">Quality Score</div>
+  </div>
+</div>
+
+<!-- Download cards -->
+<div class="download-grid">
+  <div class="dl-card">
+    <div class="dl-card-icon">📊</div>
+    <div class="dl-card-title">Dataset limpio — JSON</div>
+    <div class="dl-card-desc">
+      Listo para cargar en Power BI como fuente JSON.<br/>
+      <code>{{ exports.json_name }}</code>
+    </div>
+    <a href="{{ url_for('download_file', run_id=run_id, filetype='json') }}"
+       class="btn btn-primary full-width">⬇ Descargar JSON</a>
+  </div>
+
+  <div class="dl-card">
+    <div class="dl-card-icon">📋</div>
+    <div class="dl-card-title">Dataset limpio — CSV</div>
+    <div class="dl-card-desc">
+      Encoding UTF-8 con BOM para compatibilidad con Excel y Power BI.<br/>
+      <code>{{ exports.csv_name }}</code>
+    </div>
+    <a href="{{ url_for('download_file', run_id=run_id, filetype='csv') }}"
+       class="btn btn-primary full-width">⬇ Descargar CSV</a>
+  </div>
+
+  <div class="dl-card">
+    <div class="dl-card-icon">📝</div>
+    <div class="dl-card-title">Reporte de calidad — JSON</div>
+    <div class="dl-card-desc">
+      Reporte completo con todos los issues, acciones y score.<br/>
+      <code>{{ exports.report_name }}</code>
+    </div>
+    <a href="{{ url_for('download_file', run_id=run_id, filetype='report') }}"
+       class="btn btn-secondary full-width">⬇ Descargar Reporte</a>
+  </div>
+</div>
+
+<div class="apply-section">
+  <a href="{{ url_for('analyze_form') }}" class="btn btn-ghost">Analizar otro dataset</a>
+  <a href="{{ url_for('index') }}"         class="btn btn-primary">Ir al Dashboard</a>
+</div>
+
+{% endblock %}

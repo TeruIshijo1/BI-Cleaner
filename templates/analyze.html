@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}Analizar JSON — BI Cleaner{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Analizar Dataset</h1>
+    <p class="page-sub">Carga un JSON desde archivo local o endpoint HTTP</p>
+  </div>
+  <a href="{{ url_for('index') }}" class="btn btn-ghost">← Dashboard</a>
+</div>
+
+<div class="form-card">
+  <form method="post" action="{{ url_for('analyze') }}" enctype="multipart/form-data" id="analyzeForm">
+
+    <!-- Selección de vista -->
+    <div class="form-group">
+      <label class="form-label" for="view_id">Vista</label>
+      <select id="view_id" name="view_id" class="form-select">
+        <option value="adhoc">— Análisis ad-hoc (sin schema registrado) —</option>
+        {% for v in views %}
+        <option value="{{ v.view_id }}"
+                data-url="{{ v.endpoint_url or '' }}"
+                {{ 'selected' if request.args.get('view_id') == v.view_id }}>
+          {{ v.display_name }} ({{ v.view_id }})
+        </option>
+        {% endfor %}
+      </select>
+      <span class="form-hint">Si eliges una vista registrada, se activa el Validated Mode.</span>
+    </div>
+
+    <!-- Toggle fuente -->
+    <div class="source-toggle">
+      <button type="button" class="toggle-btn active" id="btnFile"     onclick="setSource('file')">📂 Archivo local</button>
+      <button type="button" class="toggle-btn"        id="btnEndpoint" onclick="setSource('endpoint')">🔗 Endpoint HTTP</button>
+    </div>
+    <input type="hidden" name="source_type" id="source_type" value="file" />
+
+    <!-- Archivo local -->
+    <div id="panelFile" class="form-group">
+      <div class="file-drop-zone" id="dropZone2">
+        <div class="file-drop-icon">📊</div>
+        <div class="file-drop-text">Arrastra tu JSON aquí o <span class="file-link">selecciona un archivo</span></div>
+        <div class="file-drop-hint">Formatos soportados: .json</div>
+        <input type="file" id="json_file" name="json_file" accept=".json" class="file-input" />
+      </div>
+    </div>
+
+    <!-- Endpoint HTTP -->
+    <div id="panelEndpoint" class="form-group" style="display:none">
+      <label class="form-label" for="endpoint_url">URL del Endpoint</label>
+      <input type="url" id="endpoint_url" name="endpoint_url"
+             class="form-input"
+             placeholder="http://servidor:8000/consultas" />
+      <span class="form-hint">La app hará un GET y usará el JSON de la respuesta.</span>
+    </div>
+
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary btn-lg" id="submitBtn">
+        <span id="submitText">🔍 Analizar</span>
+        <span id="submitSpinner" style="display:none">⏳ Analizando...</span>
+      </button>
+    </div>
+  </form>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+function setSource(src) {
+  document.getElementById("source_type").value = src;
+  document.getElementById("panelFile").style.display     = src === "file"     ? "block" : "none";
+  document.getElementById("panelEndpoint").style.display = src === "endpoint" ? "block" : "none";
+  document.getElementById("btnFile").classList.toggle("active",     src === "file");
+  document.getElementById("btnEndpoint").classList.toggle("active", src === "endpoint");
+}
+
+// Auto-fill URL si la vista tiene endpoint
+document.getElementById("view_id").addEventListener("change", function() {
+  const opt = this.options[this.selectedIndex];
+  const url = opt.dataset.url;
+  if (url) {
+    document.getElementById("endpoint_url").value = url;
+    setSource("endpoint");
+  }
+});
+
+// Drag & drop
+const zone2 = document.getElementById("dropZone2");
+const inp2  = document.getElementById("json_file");
+zone2.addEventListener("click",    () => inp2.click());
+zone2.addEventListener("dragover", e => { e.preventDefault(); zone2.classList.add("drag-over"); });
+zone2.addEventListener("dragleave",()  => zone2.classList.remove("drag-over"));
+zone2.addEventListener("drop", e => {
+  e.preventDefault(); zone2.classList.remove("drag-over");
+  if (e.dataTransfer.files[0]) { inp2.files = e.dataTransfer.files; zone2.querySelector(".file-drop-text").textContent = "📄 " + e.dataTransfer.files[0].name; }
+});
+inp2.addEventListener("change", () => { if(inp2.files[0]) zone2.querySelector(".file-drop-text").textContent = "📄 " + inp2.files[0].name; });
+
+// Spinner al enviar
+document.getElementById("analyzeForm").addEventListener("submit", () => {
+  document.getElementById("submitText").style.display   = "none";
+  document.getElementById("submitSpinner").style.display = "inline";
+  document.getElementById("submitBtn").disabled = true;
+});
+</script>
+{% endblock %}

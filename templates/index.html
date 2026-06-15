@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — BI Cleaner{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Dashboard de Vistas</h1>
+    <p class="page-sub">Registro de schemas VRTCL · {{ views|length }} vistas registradas</p>
+  </div>
+  <div class="header-actions">
+    <a href="{{ url_for('analyze_form') }}" class="btn btn-secondary">Análisis Ad-hoc</a>
+    <a href="{{ url_for('view_new') }}"     class="btn btn-primary">+ Registrar Vista</a>
+  </div>
+</div>
+
+{% if views %}
+<div class="views-grid">
+  {% for v in views %}
+  <div class="view-card">
+    <div class="view-card-header">
+      <div class="view-area-badge badge-{{ v.area or 'auto' }}">{{ _area_label(v.area) }}</div>
+      <div class="view-card-menu">
+        <a href="{{ url_for('view_edit', view_id=v.view_id) }}" class="icon-btn" title="Editar">✎</a>
+        <form method="post" action="{{ url_for('view_delete', view_id=v.view_id) }}"
+              onsubmit="return confirm('¿Eliminar la vista {{ v.display_name }}?')">
+          <button type="submit" class="icon-btn danger" title="Eliminar">✕</button>
+        </form>
+      </div>
+    </div>
+
+    <h2 class="view-card-name">{{ v.display_name }}</h2>
+    <p class="view-card-id">{{ v.view_id }}</p>
+
+    {% if v.endpoint_url %}
+    <div class="view-meta"><span class="meta-icon">🔗</span> Endpoint HTTP</div>
+    {% else %}
+    <div class="view-meta"><span class="meta-icon">📂</span> Archivo local</div>
+    {% endif %}
+
+    {% if v.last_run_at %}
+    <div class="view-meta"><span class="meta-icon">🕐</span> Último análisis: {{ v.last_run_at[:10] }}</div>
+    {% endif %}
+
+    <!-- Quality Score Bar -->
+    {% if v.last_score is not none %}
+    {% set score = v.last_score | float %}
+    <div class="score-section">
+      <div class="score-label">
+        <span>Quality Score</span>
+        <span class="score-value score-{{ _score_class(score) }}">{{ score | int }}/100</span>
+      </div>
+      <div class="score-bar-bg">
+        <div class="score-bar score-bar-{{ _score_class(score) }}"
+             style="width: {{ score }}%"
+             data-score="{{ score }}"></div>
+      </div>
+      {% if v.last_issues %}
+      <div class="score-issues">{{ v.last_issues }} issues detectados</div>
+      {% endif %}
+    </div>
+    {% else %}
+    <div class="score-section score-pending">Sin análisis previo</div>
+    {% endif %}
+
+    <div class="view-card-actions">
+      <a href="{{ url_for('analyze_form') }}?view_id={{ v.view_id }}" class="btn btn-primary btn-sm full-width">
+        Analizar
+      </a>
+      {% if v.last_run_at %}
+      <a href="{{ url_for('view_history', view_id=v.view_id) }}" class="btn btn-ghost btn-sm full-width">
+        Ver historial
+      </a>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+{% else %}
+<div class="empty-state">
+  <div class="empty-icon">📋</div>
+  <h2>No hay vistas registradas</h2>
+  <p>Registra tu primera vista de VRTCL para comenzar a analizar la calidad de los datos.</p>
+  <a href="{{ url_for('view_new') }}" class="btn btn-primary">Registrar primera vista</a>
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Pasar helper de etiquetas de área a Jinja (definido en app.py)
+// Las barras se animan al cargar
+document.querySelectorAll(".score-bar").forEach(bar => {
+  const w = bar.style.width;
+  bar.style.width = "0";
+  setTimeout(() => { bar.style.width = w; }, 100);
+});
+</script>
+{% endblock %}

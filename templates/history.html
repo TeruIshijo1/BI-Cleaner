@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Historial — {{ view.display_name if view else view_id }}{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Historial de calidad</h1>
+    <p class="page-sub">{{ view.display_name if view else view_id }}</p>
+  </div>
+  <a href="{{ url_for('index') }}" class="btn btn-ghost">← Dashboard</a>
+</div>
+
+{% if history %}
+<div class="history-table-wrap">
+  <table class="schema-table">
+    <thead>
+      <tr>
+        <th>Fecha</th><th>Modo</th><th>Filas</th>
+        <th>Issues</th><th>Aprobados</th><th>Score</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for h in history %}
+      <tr>
+        <td>{{ h.run_at[:19] | replace("T"," ") }}</td>
+        <td><span class="type-badge">{{ h.mode }}</span></td>
+        <td>{{ h.total_rows }}</td>
+        <td>{{ h.issues_found }}</td>
+        <td>{{ h.issues_approved }}</td>
+        <td>
+          <span class="score-value score-{{ _score_class(h.quality_score | float) }}">
+            {{ h.quality_score | int }}/100
+          </span>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="empty-state">
+  <div class="empty-icon">📊</div>
+  <h2>Sin historial</h2>
+  <p>Esta vista aún no tiene análisis ejecutados.</p>
+</div>
+{% endif %}
+
+{% endblock %}
